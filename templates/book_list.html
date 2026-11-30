@@ -11,6 +11,15 @@
         </div>
         <a class="button" href="{% url 'book_create' %}">Add a book</a>
     </div>
+
+    <form method="get" class="search-form" style="display:flex; gap:10px; margin-bottom:28px; flex-wrap:wrap;">
+        <input type="text" name="q" value="{{ query }}" placeholder="Search by title, author, or ISBN..." style="flex:1; min-width:220px; padding:11px 14px; border:1px solid #b9c3b9; border-radius:6px; font:1rem Arial, sans-serif;">
+        <button type="submit" class="button">Search</button>
+        {% if query %}
+            <a href="{% url 'book_list' %}" class="button" style="background:#64736a;">Clear search</a>
+        {% endif %}
+    </form>
+
     {% if books %}
         <div class="book-grid">
             {% for book in books %}
@@ -38,11 +47,37 @@
                 </article>
             {% endfor %}
         </div>
+
+        {% if page_obj.has_other_pages %}
+            <nav class="pagination" aria-label="Book catalog pagination" style="display:flex; justify-content:center; align-items:center; gap:14px; margin-top:40px; font-family:Arial, sans-serif; flex-wrap:wrap;">
+                {% if page_obj.has_previous %}
+                    <a class="button" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}">&laquo; Previous</a>
+                {% else %}
+                    <span class="button" style="background:#c5cec6; cursor:not-allowed;" aria-disabled="true">&laquo; Previous</span>
+                {% endif %}
+
+                <span class="page-indicator" style="font-weight:bold; color:var(--ink);">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a class="button" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}">Next &raquo;</a>
+                {% else %}
+                    <span class="button" style="background:#c5cec6; cursor:not-allowed;" aria-disabled="true">Next &raquo;</span>
+                {% endif %}
+            </nav>
+        {% endif %}
     {% else %}
         <div class="empty-state">
-            <h2>No books listed yet</h2>
-            <p>Be the first to share a book with your community.</p>
-            <a class="button" href="{% url 'book_create' %}">Add the first book</a>
+            {% if query %}
+                <h2>No books found matching “{{ query }}”</h2>
+                <p>Try searching with another keyword or title.</p>
+                <a class="button" href="{% url 'book_list' %}">View all books</a>
+            {% else %}
+                <h2>No books listed yet</h2>
+                <p>Be the first to share a book with your community.</p>
+                <a class="button" href="{% url 'book_create' %}">Add the first book</a>
+            {% endif %}
         </div>
     {% endif %}
 </section>

@@ -2,8 +2,11 @@ from django.contrib import messages
 from django.contrib.auth import login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+
 
 
 from .forms import BookForm, InquiryForm, ProfileUpdateForm, SignUpForm, UserUpdateForm
@@ -17,8 +20,40 @@ def home(request):
 
 
 def book_list(request):
-    books = Book.objects.select_related('owner').all()
-    return render(request, 'book_list.html', {'books': books})
+    book_queryset = Book.objects.select_related('owner').all()
+
+    # Optional search by title, author, or ISBN
+    query = request.GET.get('q', '').strip()
+    if query:
+        book_queryset = book_queryset.filter(
+            Q(title__icontains=query)
+            | Q(author__icontains=query)
+            | Q(isbn__icontains=query)
+        )
+
+    # Paginate books: 6 books per page
+    paginator = Paginator(book_queryset, 6)
+    page_number = request.GET.get('page')
+
+    try:
+        page_obj = paginator.page(page_number)
+    except PageNotAnInteger:
+        # If page is not an integer (e.g. 'abc' or None), show first page
+        page_obj = paginator.page(1)
+    except EmptyPage:
+        # If page is out of range (e.g. 9999), show last page
+        page_obj = paginator.page(paginator.num_pages)
+
+    return render(
+        request,
+        'book_list.html',
+        {
+            'books': page_obj,
+            'page_obj': page_obj,
+            'query': query,
+        },
+    )
+
 
 
 @login_required

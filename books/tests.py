@@ -497,4 +497,61 @@ class UserProfileTests(TestCase):
         )
 
 
+class PaginationTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='librarian',
+            password='Password123!',
+        )
+        # Create 8 books (since page size is 6, this creates 2 pages)
+        self.books = [
+            Book.objects.create(
+                title=f'Academic Book {i:02d}',
+                author=f'Author {i}',
+                isbn='9780306406157',
+                edition=1,
+                copies=1,
+                owner=self.user,
+            )
+            for i in range(1, 9)
+        ]
+
+    def test_pagination_splits_books_across_pages(self):
+        response = self.client.get(reverse('book_list'))
+        self.assertEqual(response.status_code, 200)
+        # Page 1 contains 6 books
+        self.assertEqual(len(response.context['books']), 6)
+        self.assertEqual(response.context['page_obj'].number, 1)
+        self.assertEqual(response.context['page_obj'].paginator.num_pages, 2)
+
+    def test_pagination_page_two(self):
+        response = self.client.get(reverse('book_list') + '?page=2')
+        self.assertEqual(response.status_code, 200)
+        # Page 2 contains remaining 2 books
+        self.assertEqual(len(response.context['books']), 2)
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertContains(response, 'Page 2 of 2')
+        self.assertContains(response, 'Previous')
+
+    def test_pagination_handles_invalid_non_integer_page_number(self):
+        # 'abc' should fallback to page 1
+        response = self.client.get(reverse('book_list') + '?page=not-a-number')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['page_obj'].number, 1)
+        self.assertContains(response, 'Page 1 of 2')
+
+    def test_pagination_handles_out_of_range_page_number(self):
+        # 9999 should fallback to the last page (page 2)
+        response = self.client.get(reverse('book_list') + '?page=9999')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertContains(response, 'Page 2 of 2')
+
+    def test_pagination_preserves_search_query(self):
+        response = self.client.get(reverse('book_list') + '?q=Academic&page=1')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'q=Academic')
+
+
+
 
