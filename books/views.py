@@ -101,6 +101,9 @@ def book_delete(request, book_id):
 
 def book_inquiry(request, book_id):
     book = get_object_or_404(Book, pk=book_id)
+    if request.user.is_authenticated and book.owner_id == request.user.id:
+        return HttpResponseForbidden('You cannot inquire about your own listing.')
+
     form = InquiryForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         inquiry = form.save(commit=False)

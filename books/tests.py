@@ -114,6 +114,54 @@ class ListingAndInquiryTests(TestCase):
         self.assertEqual(inquiry.email, 'casey@example.com')
         self.assertContains(response, 'Your inquiry has been sent')
 
+    def test_book_owner_cannot_inquire_about_own_listing(self):
+        book = self.create_book()
+        self.client.force_login(self.owner)
+
+        url = reverse('book_inquiry', args=[book.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        response = self.client.post(
+            url,
+            {
+                'name': 'Book Owner',
+                'email': 'owner@example.com',
+                'requested_action': Inquiry.RequestedAction.BORROW,
+                'message': 'I want to inquire about my own book.',
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Inquiry.objects.count(), 0)
+
+    def test_another_account_can_inquire_about_listing(self):
+        book = self.create_book()
+        other_user = get_user_model().objects.create_user(
+            username='another-reader',
+            password='test-password',
+        )
+        self.client.force_login(other_user)
+
+        response = self.client.post(
+            reverse('book_inquiry', args=[book.pk]),
+            {
+                'name': 'Another Reader',
+                'email': 'reader@example.com',
+                'requested_action': Inquiry.RequestedAction.BORROW,
+                'message': 'May I borrow this book?',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Inquiry.objects.get().book, book)
+
+    def test_book_list_hides_inquiry_link_for_owner(self):
+        book = self.create_book()
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse('book_list'))
+
+        self.assertNotContains(response, reverse('book_inquiry', args=[book.pk]))
+
     def test_invalid_inquiry_email_and_required_fields_do_not_save(self):
         book = self.create_book()
         response = self.client.post(
@@ -445,6 +493,9 @@ class UserProfileTests(TestCase):
         self.assertIn('my_avatar', self.user.profile.avatar.name)
         # Should now render profile-avatar-img
         self.assertContains(response, 'profile-avatar-img')
+        avatar_url = self.user.profile.avatar.url
+        self.assertTrue(avatar_url.startswith('/media/'))
+        self.assertContains(response, f'src="{avatar_url}"')
 
     def test_avatar_upload_rejects_disallowed_extension(self):
         self.client.login(username='eva', password='ComplexPassword123!')
