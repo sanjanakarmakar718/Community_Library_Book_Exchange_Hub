@@ -74,3 +74,30 @@ class Book(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Inquiry(models.Model):
+    class RequestedAction(models.TextChoices):
+        BORROW = 'borrow', 'Borrow'
+        EXCHANGE = 'exchange', 'Exchange'
+
+    book = models.ForeignKey(
+        Book,
+        on_delete=models.CASCADE,
+        related_name='inquiries',
+    )
+    name = models.CharField(max_length=150, validators=[validate_non_whitespace])
+    email = models.EmailField()
+    message = models.TextField(validators=[validate_non_whitespace])
+    requested_action = models.CharField(
+        max_length=10,
+        choices=RequestedAction.choices,
+        default=RequestedAction.BORROW,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.name} - {self.book.title}'

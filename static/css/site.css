@@ -156,6 +156,190 @@ h1 {
     text-align: center;
 }
 
+.messages {
+    margin: 18px auto 0;
+    max-width: 900px;
+    padding: 0 24px;
+}
+
+.message {
+    background: #e6ecdf;
+    border-left: 4px solid var(--green);
+    border-radius: 4px;
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 14px 18px;
+}
+
+.page-section {
+    margin: 0 auto;
+    max-width: 1100px;
+    padding: 58px 28px 80px;
+}
+
+.section-heading {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 30px;
+}
+
+.section-heading h1,
+.form-section h1 {
+    font-size: clamp(2.2rem, 4vw, 3.4rem);
+    margin: 8px 0;
+}
+
+.book-grid {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+
+.listing-card,
+.empty-state {
+    background: #fffefa;
+    border: 1px solid #e3e5dc;
+    border-radius: 10px;
+    padding: 24px;
+}
+
+.listing-card h2 {
+    font-size: 1.55rem;
+    margin: 10px 0 4px;
+}
+
+.listing-author,
+.listing-card > p:not(.eyebrow) {
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    line-height: 1.5;
+}
+
+.listing-card dl {
+    font-family: Arial, sans-serif;
+    font-size: 0.9rem;
+    margin: 20px 0;
+}
+
+.listing-card dl div {
+    border-bottom: 1px solid #edf0e9;
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+}
+
+.listing-card dt {
+    color: var(--muted);
+}
+
+.listing-card dd {
+    font-weight: bold;
+    margin: 0;
+    text-align: right;
+}
+
+.text-link {
+    color: var(--green);
+    font-family: Arial, sans-serif;
+    font-weight: bold;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.empty-state {
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.empty-state p {
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    margin: 12px auto 24px;
+}
+
+.form-section {
+    margin: 0 auto;
+    max-width: 720px;
+    padding: 54px 24px 80px;
+}
+
+.form-intro {
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    line-height: 1.6;
+    margin-bottom: 28px;
+}
+
+.data-form {
+    background: #fffefa;
+    border: 1px solid #e3e5dc;
+    border-radius: 10px;
+    display: grid;
+    gap: 20px;
+    padding: 28px;
+}
+
+.form-field {
+    display: grid;
+    gap: 8px;
+}
+
+.form-field label {
+    font-family: Arial, sans-serif;
+    font-size: 0.94rem;
+    font-weight: bold;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+    background: white;
+    border: 1px solid #b9c3b9;
+    border-radius: 5px;
+    color: var(--ink);
+    font: 1rem Arial, sans-serif;
+    padding: 11px 12px;
+    width: 100%;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+    border-color: var(--green);
+    outline: 2px solid #2f684d33;
+}
+
+.form-field small {
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    line-height: 1.45;
+}
+
+.field-error,
+.form-errors {
+    color: #a3312c;
+    font-family: Arial, sans-serif;
+    font-size: 0.9rem;
+    margin: 0;
+}
+
+.form-errors ul {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.data-form .button {
+    border: 0;
+    cursor: pointer;
+    font-size: 1rem;
+    justify-self: start;
+}
+
+.data-form > .text-link {
+    justify-self: start;
+}
+
 @media (max-width: 680px) {
     .site-header {
         align-items: flex-start;
@@ -175,5 +359,15 @@ h1 {
 
     .book-stack {
         display: none;
+    }
+
+    .section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .data-form {
+        padding: 20px;
     }
 }

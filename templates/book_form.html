@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+
+{% block title %}Add a Book | Community Library{% endblock %}
+
+{% block content %}
+<section class="form-section">
+    <p class="eyebrow">Grow the community shelf</p>
+    <h1>Add a book</h1>
+    <p class="form-intro">Share the book's details so readers know what is available.</p>
+    <form method="post" class="data-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in form %}
+            <div class="form-field">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+            </div>
+        {% endfor %}
+        <button class="button" type="submit">Save book listing</button>
+    </form>
+</section>
+{% endblock %}

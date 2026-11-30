@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+
+{% block title %}Ask About {{ book.title }} | Community Library{% endblock %}
+
+{% block content %}
+<section class="form-section">
+    <p class="eyebrow">Community inquiry</p>
+    <h1>Ask about “{{ book.title }}”</h1>
+    <p class="form-intro">Send a question to the owner, {{ book.owner.username }}.</p>
+    <form method="post" class="data-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in form %}
+            <div class="form-field">
+                {{ field.label_tag }}
+                {{ field }}
+                {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+            </div>
+        {% endfor %}
+        <button class="button" type="submit">Send inquiry</button>
+        <a class="text-link" href="{% url 'book_list' %}">Back to books</a>
+    </form>
+</section>
+{% endblock %}
