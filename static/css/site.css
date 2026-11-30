@@ -1,0 +1,179 @@
+:root {
+    color-scheme: light;
+    --ink: #24352e;
+    --muted: #64736a;
+    --cream: #f7f4ec;
+    --green: #2f684d;
+    --gold: #d7a24a;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+}
+
+.site-header {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    margin: 0 auto;
+    max-width: 1180px;
+    padding: 24px 32px;
+}
+
+.brand {
+    color: var(--green);
+    font-size: 1.25rem;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+nav {
+    align-items: center;
+    display: flex;
+    gap: 26px;
+}
+
+nav a {
+    color: var(--ink);
+    font-family: Arial, sans-serif;
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+nav .nav-signup,
+.button {
+    background: var(--green);
+    border-radius: 6px;
+    color: white;
+    padding: 11px 17px;
+}
+
+.hero {
+    align-items: center;
+    background: #e6ecdf;
+    display: flex;
+    justify-content: space-between;
+    min-height: 430px;
+    overflow: hidden;
+    padding: 70px max(8%, calc((100% - 1050px) / 2));
+}
+
+.hero-copy {
+    max-width: 570px;
+}
+
+.eyebrow {
+    color: var(--green);
+    font-family: Arial, sans-serif;
+    font-size: 0.78rem;
+    font-weight: bold;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+h1 {
+    font-size: clamp(2.5rem, 5vw, 4.3rem);
+    line-height: 1.05;
+    margin: 18px 0;
+}
+
+.intro,
+.welcome-note > p:last-child {
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    font-size: 1.05rem;
+    line-height: 1.7;
+    margin-bottom: 30px;
+    max-width: 490px;
+}
+
+.button {
+    display: inline-block;
+    font-family: Arial, sans-serif;
+    text-decoration: none;
+}
+
+.book-stack {
+    align-items: flex-end;
+    display: flex;
+    gap: 12px;
+    height: 245px;
+    margin-left: 35px;
+    transform: rotate(-5deg);
+}
+
+.book {
+    border-radius: 5px 8px 8px 5px;
+    box-shadow: 8px 12px 20px #24352e24;
+    display: block;
+    height: 190px;
+    width: 75px;
+}
+
+.book-one {
+    background: #c97b59;
+    height: 205px;
+}
+
+.book-two {
+    background: var(--green);
+    height: 235px;
+}
+
+.book-three {
+    background: var(--gold);
+    height: 185px;
+}
+
+.welcome-note {
+    margin: 0 auto;
+    max-width: 760px;
+    padding: 66px 24px 80px;
+    text-align: center;
+}
+
+.welcome-note h2 {
+    font-size: clamp(1.8rem, 3vw, 2.5rem);
+    margin: 12px 0;
+}
+
+.welcome-note > p:last-child {
+    margin: 16px auto 0;
+}
+
+.site-footer {
+    border-top: 1px solid #dfe3d9;
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    padding: 24px;
+    text-align: center;
+}
+
+@media (max-width: 680px) {
+    .site-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 18px;
+        padding: 20px;
+    }
+
+    nav {
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+
+    .hero {
+        padding: 54px 24px;
+    }
+
+    .book-stack {
+        display: none;
+    }
+}
