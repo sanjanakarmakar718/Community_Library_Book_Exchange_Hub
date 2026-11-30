@@ -1,8 +1,11 @@
 from django.contrib import messages
+from django.contrib.auth import login as auth_login, logout as auth_logout
+from django.contrib.auth.forms import AuthenticationForm
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .forms import BookForm, InquiryForm
+from .forms import BookForm, InquiryForm, SignUpForm
 from .models import Book
+
 
 
 def home(request):
@@ -33,3 +36,48 @@ def book_inquiry(request, book_id):
         messages.success(request, 'Your inquiry has been sent.')
         return redirect('book_inquiry', book_id=book.pk)
     return render(request, 'inquiry_form.html', {'book': book, 'form': form})
+
+
+def user_signup(request):
+    if request.user.is_authenticated:
+        return redirect('book_list')
+    if request.method == 'POST':
+        form = SignUpForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            auth_login(request, user)
+            messages.success(
+                request,
+                f'Welcome to Community Library, {user.username}! Your account has been created.',
+            )
+            return redirect('book_list')
+    else:
+        form = SignUpForm()
+    return render(request, 'signup.html', {'form': form})
+
+
+def user_login(request):
+    if request.user.is_authenticated:
+        return redirect('book_list')
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            auth_login(request, user)
+            messages.success(request, f'Welcome back, {user.username}!')
+            next_url = request.GET.get('next')
+            if next_url:
+                return redirect(next_url)
+            return redirect('book_list')
+        else:
+            messages.error(request, 'Invalid username or password. Please try again.')
+    else:
+        form = AuthenticationForm(request)
+    return render(request, 'login.html', {'form': form})
+
+
+def user_logout(request):
+    auth_logout(request)
+    messages.info(request, 'You have been successfully logged out.')
+    return redirect('home')
+

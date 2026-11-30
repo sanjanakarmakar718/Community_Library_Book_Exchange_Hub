@@ -55,6 +55,25 @@ nav .nav-signup,
     padding: 11px 17px;
 }
 
+nav .nav-user {
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    font-size: 0.9rem;
+}
+
+nav .nav-logout {
+    border: 1px solid #c5cec6;
+    border-radius: 6px;
+    color: var(--ink);
+    padding: 8px 14px;
+    transition: background-color 0.2s;
+}
+
+nav .nav-logout:hover {
+    background: #e6ecdf;
+}
+
+
 .hero {
     align-items: center;
     background: #e6ecdf;

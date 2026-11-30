@@ -132,3 +132,100 @@ class ListingAndInquiryTests(TestCase):
             'requested_action': Inquiry.RequestedAction.BORROW,
             'message': 'Hello',
         }).is_valid())
+
+
+class UserAuthenticationTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='alice',
+            email='alice@example.com',
+            password='ComplexPassword123!',
+        )
+
+    def test_signup_page_renders_with_form(self):
+        response = self.client.get(reverse('signup'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'signup.html')
+        self.assertTemplateUsed(response, 'base.html')
+
+    def test_successful_signup_creates_user_and_logs_in(self):
+        response = self.client.post(
+            reverse('signup'),
+            {
+                'username': 'bob',
+                'email': 'bob@example.com',
+                'password1': 'AnotherComplex123!',
+                'password2': 'AnotherComplex123!',
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(get_user_model().objects.filter(username='bob').exists())
+        # Check user is logged in
+        self.assertContains(response, 'bob')
+        self.assertContains(response, 'Welcome to Community Library')
+
+    def test_signup_rejects_mismatched_passwords(self):
+        response = self.client.post(
+            reverse('signup'),
+            {
+                'username': 'charlie',
+                'email': 'charlie@example.com',
+                'password1': 'Password123!',
+                'password2': 'DifferentPassword123!',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(get_user_model().objects.filter(username='charlie').exists())
+        self.assertIn('password2', response.context['form'].errors)
+
+    def test_login_page_renders(self):
+        response = self.client.get(reverse('login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'login.html')
+
+    def test_successful_login(self):
+        response = self.client.post(
+            reverse('login'),
+            {
+                'username': 'alice',
+                'password': 'ComplexPassword123!',
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Welcome back, alice!')
+        self.assertContains(response, 'Log out')
+
+    def test_invalid_login_shows_error(self):
+        response = self.client.post(
+            reverse('login'),
+            {
+                'username': 'alice',
+                'password': 'WrongPassword!',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Invalid username or password')
+
+    def test_logout_redirects_and_clears_session(self):
+        self.client.login(username='alice', password='ComplexPassword123!')
+        response = self.client.get(reverse('logout'), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'You have been successfully logged out.')
+        self.assertContains(response, 'Log in')
+
+    def test_navbar_displays_auth_links_correctly(self):
+        # Anonymous user
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, 'Log in')
+        self.assertContains(response, 'Sign up')
+        self.assertNotContains(response, 'Log out')
+
+        # Authenticated user
+        self.client.login(username='alice', password='ComplexPassword123!')
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, 'Hello, <strong>alice</strong>')
+        self.assertContains(response, 'Log out')
+        self.assertNotContains(response, 'Sign up')
+

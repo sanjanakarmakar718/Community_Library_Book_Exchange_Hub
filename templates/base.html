@@ -14,8 +14,13 @@
             <a href="{% url 'home' %}">Home</a>
             <a href="{% url 'book_list' %}">Browse books</a>
             <a href="{% url 'book_create' %}">Add a book</a>
-            <a href="#login">Log in</a>
-            <a class="nav-signup" href="#signup">Sign up</a>
+            {% if user.is_authenticated %}
+                <span class="nav-user">Hello, <strong>{{ user.username }}</strong></span>
+                <a class="nav-logout" href="{% url 'logout' %}">Log out</a>
+            {% else %}
+                <a href="{% url 'login' %}">Log in</a>
+                <a class="nav-signup" href="{% url 'signup' %}">Sign up</a>
+            {% endif %}
         </nav>
     </header>
     <main>
