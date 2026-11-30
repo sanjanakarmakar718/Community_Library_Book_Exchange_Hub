@@ -1,6 +1,7 @@
 from django.contrib import admin
 
-from .models import Book, Inquiry
+from .models import Book, Inquiry, UserProfile
+
 
 
 @admin.register(Book)
@@ -22,3 +23,10 @@ class InquiryAdmin(admin.ModelAdmin):
     list_display = ('name', 'book', 'email', 'requested_action', 'created_at')
     list_filter = ('requested_action', 'created_at')
     search_fields = ('name', 'email', 'book__title')
+
+
+@admin.register(UserProfile)
+class UserProfileAdmin(admin.ModelAdmin):
+    list_display = ('user', 'bio', 'avatar')
+    search_fields = ('user__username', 'user__email')
+

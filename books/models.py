@@ -4,6 +4,9 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
 
 
 def validate_non_whitespace(value):
@@ -31,6 +34,18 @@ def validate_isbn(value):
             return
 
     raise ValidationError('Enter a valid ISBN-10 or ISBN-13.')
+
+
+def validate_avatar_file(image):
+    max_size_mb = 2
+    if image.size > max_size_mb * 1024 * 1024:
+        raise ValidationError(f'Avatar file size must not exceed {max_size_mb} MB.')
+
+    valid_extensions = ('.jpg', '.jpeg', '.png', '.webp')
+    if not image.name.lower().endswith(valid_extensions):
+        raise ValidationError('Only JPG, JPEG, PNG, and WEBP image files are allowed.')
+
+
 
 
 class Book(models.Model):
@@ -101,3 +116,30 @@ class Inquiry(models.Model):
 
     def __str__(self):
         return f'{self.name} - {self.book.title}'
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='profile',
+    )
+    bio = models.TextField(blank=True, max_length=500)
+    avatar = models.ImageField(
+        upload_to='avatars/',
+        blank=True,
+        null=True,
+        validators=[validate_avatar_file],
+    )
+
+    def __str__(self):
+        return f'{self.user.username} Profile'
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def create_or_save_user_profile(sender, instance, created, **kwargs):
+    if created:
+        UserProfile.objects.create(user=instance)
+    else:
+        UserProfile.objects.get_or_create(user=instance)
+

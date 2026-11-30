@@ -6,8 +6,9 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 
 
-from .forms import BookForm, InquiryForm, SignUpForm
-from .models import Book
+from .forms import BookForm, InquiryForm, ProfileUpdateForm, SignUpForm, UserUpdateForm
+from .models import Book, UserProfile
+
 
 
 
@@ -117,4 +118,37 @@ def user_logout(request):
     auth_logout(request)
     messages.info(request, 'You have been successfully logged out.')
     return redirect('home')
+
+
+@login_required
+def user_profile(request):
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    if request.method == 'POST':
+        user_form = UserUpdateForm(request.POST, instance=request.user)
+        profile_form = ProfileUpdateForm(
+            request.POST,
+            request.FILES,
+            instance=profile,
+        )
+        if user_form.is_valid() and profile_form.is_valid():
+            user_form.save()
+            profile_form.save()
+            messages.success(request, 'Your profile has been updated successfully.')
+            return redirect('profile')
+    else:
+        user_form = UserUpdateForm(instance=request.user)
+        profile_form = ProfileUpdateForm(instance=profile)
+
+    user_books = Book.objects.filter(owner=request.user)
+    return render(
+        request,
+        'profile.html',
+        {
+            'user_form': user_form,
+            'profile_form': profile_form,
+            'profile': profile,
+            'user_books': user_books,
+        },
+    )
+
 

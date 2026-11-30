@@ -359,7 +359,53 @@ h1 {
     justify-self: start;
 }
 
+.profile-header {
+    align-items: center;
+    background: #fffefa;
+    border: 1px solid #e3e5dc;
+    border-radius: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    margin-bottom: 36px;
+    padding: 28px;
+}
+
+.profile-avatar-img {
+    border: 3px solid var(--green);
+    border-radius: 50%;
+    height: 110px;
+    object-fit: cover;
+    width: 110px;
+}
+
+.avatar-placeholder {
+    align-items: center;
+    background: var(--green);
+    border-radius: 50%;
+    color: white;
+    display: flex;
+    font-family: Arial, sans-serif;
+    font-size: 2.5rem;
+    font-weight: bold;
+    height: 110px;
+    justify-content: center;
+    width: 110px;
+}
+
+.profile-meta h1 {
+    font-size: 2rem;
+    margin: 0 0 6px;
+}
+
+.profile-meta p {
+    color: var(--muted);
+    font-family: Arial, sans-serif;
+    margin: 4px 0;
+}
+
 @media (max-width: 680px) {
+
     .site-header {
         align-items: flex-start;
         flex-direction: column;

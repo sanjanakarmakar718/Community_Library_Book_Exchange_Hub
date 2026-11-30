@@ -1,9 +1,16 @@
+from io import BytesIO
+import tempfile
+import shutil
+
+from PIL import Image
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .forms import BookForm, InquiryForm
-from .models import Book, Inquiry
+from .forms import BookForm, InquiryForm, ProfileUpdateForm
+from .models import Book, Inquiry, UserProfile
+
 
 
 class ListingAndInquiryTests(TestCase):
@@ -227,9 +234,10 @@ class UserAuthenticationTests(TestCase):
         # Authenticated user
         self.client.login(username='alice', password='ComplexPassword123!')
         response = self.client.get(reverse('home'))
-        self.assertContains(response, 'Hello, <strong>alice</strong>')
+        self.assertContains(response, 'Profile (<strong>alice</strong>)')
         self.assertContains(response, 'Log out')
         self.assertNotContains(response, 'Sign up')
+
 
 
 class BookCRUDAndPermissionsTests(TestCase):
@@ -356,5 +364,137 @@ class BookCRUDAndPermissionsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, reverse('book_update', args=[self.book.pk]))
         self.assertNotContains(response, reverse('book_delete', args=[self.book.pk]))
+
+
+class UserProfileTests(TestCase):
+    def setUp(self):
+        self.temp_media = tempfile.mkdtemp()
+        self.settings_override = override_settings(MEDIA_ROOT=self.temp_media)
+        self.settings_override.enable()
+
+        self.user = get_user_model().objects.create_user(
+            username='eva',
+            email='eva@example.com',
+            password='ComplexPassword123!',
+            first_name='Eva',
+            last_name='Reader',
+        )
+
+    def tearDown(self):
+        self.settings_override.disable()
+        shutil.rmtree(self.temp_media, ignore_errors=True)
+
+    def create_image(self, name='avatar.png'):
+        file_obj = BytesIO()
+        image = Image.new('RGB', size=(100, 100), color=(50, 100, 150))
+        image.save(file_obj, format='PNG')
+        file_obj.seek(0)
+        return SimpleUploadedFile(name, file_obj.read(), content_type='image/png')
+
+    def test_unauthenticated_user_redirected_from_profile(self):
+        response = self.client.get(reverse('profile'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('login'), response.url)
+
+    def test_profile_page_renders_with_default_avatar_when_none_uploaded(self):
+        self.client.login(username='eva', password='ComplexPassword123!')
+        response = self.client.get(reverse('profile'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'profile.html')
+        self.assertContains(response, 'eva')
+        # Shows initial letter 'E' in placeholder
+        self.assertContains(response, 'avatar-placeholder')
+        self.assertContains(response, 'E')
+
+    def test_profile_update_bio_and_information(self):
+        self.client.login(username='eva', password='ComplexPassword123!')
+        response = self.client.post(
+            reverse('profile'),
+            {
+                'first_name': 'Evangeline',
+                'last_name': 'Scholar',
+                'email': 'evangeline@example.com',
+                'bio': 'Passionate academic reader.',
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, 'Evangeline')
+        self.assertEqual(self.user.email, 'evangeline@example.com')
+        self.assertEqual(self.user.profile.bio, 'Passionate academic reader.')
+        self.assertContains(response, 'Your profile has been updated successfully.')
+
+    def test_avatar_upload_valid_image(self):
+        self.client.login(username='eva', password='ComplexPassword123!')
+        avatar_file = self.create_image('my_avatar.png')
+        response = self.client.post(
+            reverse('profile'),
+            {
+                'first_name': 'Eva',
+                'last_name': 'Reader',
+                'email': 'eva@example.com',
+                'bio': 'New bio with avatar.',
+                'avatar': avatar_file,
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(bool(self.user.profile.avatar))
+        self.assertIn('my_avatar', self.user.profile.avatar.name)
+        # Should now render profile-avatar-img
+        self.assertContains(response, 'profile-avatar-img')
+
+    def test_avatar_upload_rejects_disallowed_extension(self):
+        self.client.login(username='eva', password='ComplexPassword123!')
+        fake_file = SimpleUploadedFile(
+            'document.pdf',
+            b'%PDF-1.4 Fake PDF Content',
+            content_type='application/pdf',
+        )
+        response = self.client.post(
+            reverse('profile'),
+            {
+                'first_name': 'Eva',
+                'last_name': 'Reader',
+                'email': 'eva@example.com',
+                'bio': 'Bio',
+                'avatar': fake_file,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('avatar', response.context['profile_form'].errors)
+        self.assertIn(
+            'Only JPG, JPEG, PNG, and WEBP image files are allowed.',
+            response.context['profile_form'].errors['avatar'][0],
+        )
+
+    def test_avatar_upload_rejects_oversized_file(self):
+        self.client.login(username='eva', password='ComplexPassword123!')
+        # Create a file slightly over 2MB
+        big_content = b'a' * (2 * 1024 * 1024 + 10)
+        big_file = SimpleUploadedFile(
+            'huge_avatar.png',
+            big_content,
+            content_type='image/png',
+        )
+        response = self.client.post(
+            reverse('profile'),
+            {
+                'first_name': 'Eva',
+                'last_name': 'Reader',
+                'email': 'eva@example.com',
+                'bio': 'Bio',
+                'avatar': big_file,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('avatar', response.context['profile_form'].errors)
+        self.assertIn(
+            'Avatar file size must not exceed 2 MB.',
+            response.context['profile_form'].errors['avatar'][0],
+        )
+
 
 

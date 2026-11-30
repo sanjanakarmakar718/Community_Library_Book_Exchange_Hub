@@ -2,7 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
-from .models import Book, Inquiry
+from .models import Book, Inquiry, UserProfile, validate_avatar_file
+
 
 
 class SignUpForm(UserCreationForm):
@@ -58,3 +59,63 @@ class InquiryForm(forms.ModelForm):
         widgets = {
             'message': forms.Textarea(attrs={'rows': 5}),
         }
+
+
+class UserUpdateForm(forms.ModelForm):
+    email = forms.EmailField(required=True)
+
+    class Meta:
+        model = get_user_model()
+        fields = ('first_name', 'last_name', 'email')
+        labels = {
+            'first_name': 'First name',
+            'last_name': 'Last name',
+            'email': 'Email address',
+        }
+
+
+class ProfileUpdateForm(forms.ModelForm):
+    avatar = forms.FileField(
+        required=False,
+        help_text='Allowed formats: JPG, JPEG, PNG, WEBP. Maximum size: 2 MB.',
+        widget=forms.FileInput(),
+    )
+
+    class Meta:
+        model = UserProfile
+        fields = ('bio', 'avatar')
+        labels = {
+            'bio': 'About you / Bio',
+            'avatar': 'Profile avatar',
+        }
+        widgets = {
+            'bio': forms.Textarea(
+                attrs={
+                    'rows': 3,
+                    'placeholder': 'Tell fellow members a bit about yourself...',
+                }
+            ),
+        }
+
+    def clean_avatar(self):
+        avatar = self.cleaned_data.get('avatar')
+        if avatar and hasattr(avatar, 'size'):
+            max_size_mb = 2
+            if avatar.size > max_size_mb * 1024 * 1024:
+                raise forms.ValidationError(f'Avatar file size must not exceed {max_size_mb} MB.')
+
+            valid_extensions = ('.jpg', '.jpeg', '.png', '.webp')
+            if not avatar.name.lower().endswith(valid_extensions):
+                raise forms.ValidationError('Only JPG, JPEG, PNG, and WEBP image files are allowed.')
+
+            try:
+                from PIL import Image
+                img = Image.open(avatar)
+                img.verify()
+                avatar.seek(0)
+            except Exception:
+                raise forms.ValidationError('Upload a valid image. The file was corrupted or unreadable.')
+
+        return avatar
+
+
