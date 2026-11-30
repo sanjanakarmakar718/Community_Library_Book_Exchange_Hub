@@ -23,7 +23,6 @@ class ListingAndInquiryTests(TestCase):
             'availability_status': Book.AvailabilityStatus.AVAILABLE,
             'exchange_type': Book.ExchangeType.LENDING,
             'description': 'A well-loved book.',
-            'owner': str(self.owner.pk),
         }
         data.update(overrides)
         return data
@@ -39,6 +38,7 @@ class ListingAndInquiryTests(TestCase):
         )
 
     def test_book_form_renders_with_base_template_and_saves_valid_listing(self):
+        self.client.login(username='book-owner', password='test-password')
         response = self.client.get(reverse('book_create'))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'book_form.html')
@@ -55,6 +55,7 @@ class ListingAndInquiryTests(TestCase):
         self.assertContains(response, 'was added to the library')
 
     def test_invalid_book_submissions_show_errors_without_saving(self):
+        self.client.login(username='book-owner', password='test-password')
         invalid_submissions = (
             ({'title': '   '}, 'title'),
             ({'author': ''}, 'author'),
@@ -72,6 +73,7 @@ class ListingAndInquiryTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(invalid_field, response.context['form'].errors)
                 self.assertEqual(Book.objects.count(), 0)
+
 
     def test_book_list_links_to_book_specific_inquiry(self):
         book = self.create_book()
@@ -228,4 +230,131 @@ class UserAuthenticationTests(TestCase):
         self.assertContains(response, 'Hello, <strong>alice</strong>')
         self.assertContains(response, 'Log out')
         self.assertNotContains(response, 'Sign up')
+
+
+class BookCRUDAndPermissionsTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.owner = user_model.objects.create_user(
+            username='charlie',
+            password='Password123!',
+        )
+        self.other_user = user_model.objects.create_user(
+            username='david',
+            password='Password123!',
+        )
+        self.book = Book.objects.create(
+            title='Calculus Fundamentals',
+            author='Prof. Math',
+            isbn='9780306406157',
+            edition=3,
+            copies=1,
+            owner=self.owner,
+        )
+
+    def test_unauthenticated_user_redirected_from_create(self):
+        response = self.client.get(reverse('book_create'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('login'), response.url)
+
+    def test_unauthenticated_user_redirected_from_edit_and_delete(self):
+        edit_response = self.client.get(reverse('book_update', args=[self.book.pk]))
+        self.assertEqual(edit_response.status_code, 302)
+        self.assertIn(reverse('login'), edit_response.url)
+
+        delete_response = self.client.get(reverse('book_delete', args=[self.book.pk]))
+        self.assertEqual(delete_response.status_code, 302)
+        self.assertIn(reverse('login'), delete_response.url)
+
+    def test_authenticated_user_creates_book_with_automatic_owner(self):
+        self.client.login(username='charlie', password='Password123!')
+        response = self.client.post(
+            reverse('book_create'),
+            {
+                'title': 'Linear Algebra Basics',
+                'author': 'Dr. Matrix',
+                'isbn': '9780306406157',
+                'edition': '2',
+                'copies': '3',
+                'availability_status': Book.AvailabilityStatus.AVAILABLE,
+                'exchange_type': Book.ExchangeType.EXCHANGE,
+                'description': 'Helpful textbook.',
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        new_book = Book.objects.get(title='Linear Algebra Basics')
+        self.assertEqual(new_book.owner, self.owner)
+
+    def test_owner_can_update_book(self):
+        self.client.login(username='charlie', password='Password123!')
+        response = self.client.post(
+            reverse('book_update', args=[self.book.pk]),
+            {
+                'title': 'Calculus Fundamentals (Updated)',
+                'author': 'Prof. Math',
+                'isbn': '9780306406157',
+                'edition': '4',
+                'copies': '2',
+                'availability_status': Book.AvailabilityStatus.BORROWED,
+                'exchange_type': Book.ExchangeType.LENDING,
+                'description': 'Updated edition with solutions.',
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.title, 'Calculus Fundamentals (Updated)')
+        self.assertEqual(self.book.edition, 4)
+        self.assertEqual(self.book.availability_status, Book.AvailabilityStatus.BORROWED)
+
+    def test_non_owner_cannot_update_book(self):
+        self.client.login(username='david', password='Password123!')
+        response = self.client.post(
+            reverse('book_update', args=[self.book.pk]),
+            {
+                'title': 'Hacked Title',
+                'author': 'Hacker',
+                'isbn': '9780306406157',
+                'edition': '1',
+                'copies': '1',
+                'availability_status': Book.AvailabilityStatus.AVAILABLE,
+                'exchange_type': Book.ExchangeType.LENDING,
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.title, 'Calculus Fundamentals')
+
+    def test_owner_can_view_delete_confirmation_and_delete_book(self):
+        self.client.login(username='charlie', password='Password123!')
+        get_response = self.client.get(reverse('book_delete', args=[self.book.pk]))
+        self.assertEqual(get_response.status_code, 200)
+        self.assertTemplateUsed(get_response, 'book_confirm_delete.html')
+
+        post_response = self.client.post(reverse('book_delete', args=[self.book.pk]), follow=True)
+        self.assertEqual(post_response.status_code, 200)
+        self.assertFalse(Book.objects.filter(pk=self.book.pk).exists())
+
+    def test_non_owner_cannot_delete_book(self):
+        self.client.login(username='david', password='Password123!')
+        response = self.client.post(reverse('book_delete', args=[self.book.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Book.objects.filter(pk=self.book.pk).exists())
+
+    def test_book_list_displays_edit_and_delete_only_for_owner(self):
+        # When logged in as owner
+        self.client.login(username='charlie', password='Password123!')
+        response = self.client.get(reverse('book_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse('book_update', args=[self.book.pk]))
+        self.assertContains(response, reverse('book_delete', args=[self.book.pk]))
+
+        # When logged in as non-owner
+        self.client.login(username='david', password='Password123!')
+        response = self.client.get(reverse('book_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, reverse('book_update', args=[self.book.pk]))
+        self.assertNotContains(response, reverse('book_delete', args=[self.book.pk]))
+
 

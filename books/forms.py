@@ -18,12 +18,6 @@ class SignUpForm(UserCreationForm):
 
 
 class BookForm(forms.ModelForm):
-    owner = forms.ModelChoiceField(
-        queryset=get_user_model().objects.order_by('username'),
-        label='Owner',
-        help_text='Select the listing owner. Sign-in-based ownership will be added later.',
-    )
-
     class Meta:
         model = Book
         fields = (
@@ -35,7 +29,6 @@ class BookForm(forms.ModelForm):
             'availability_status',
             'exchange_type',
             'description',
-            'owner',
         )
         labels = {
             'isbn': 'ISBN',

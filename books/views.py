@@ -1,7 +1,10 @@
 from django.contrib import messages
 from django.contrib.auth import login as auth_login, logout as auth_logout
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
+from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+
 
 from .forms import BookForm, InquiryForm, SignUpForm
 from .models import Book
@@ -17,13 +20,47 @@ def book_list(request):
     return render(request, 'book_list.html', {'books': books})
 
 
+@login_required
 def book_create(request):
     form = BookForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        book = form.save()
+        book = form.save(commit=False)
+        book.owner = request.user
+        book.save()
         messages.success(request, f'"{book.title}" was added to the library.')
         return redirect('book_list')
     return render(request, 'book_form.html', {'form': form})
+
+
+@login_required
+def book_update(request, book_id):
+    book = get_object_or_404(Book, pk=book_id)
+    if book.owner != request.user:
+        return HttpResponseForbidden('You do not have permission to edit this listing.')
+    form = BookForm(request.POST or None, instance=book)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, f'"{book.title}" was updated successfully.')
+        return redirect('book_list')
+    return render(
+        request,
+        'book_form.html',
+        {'form': form, 'book': book, 'is_update': True},
+    )
+
+
+@login_required
+def book_delete(request, book_id):
+    book = get_object_or_404(Book, pk=book_id)
+    if book.owner != request.user:
+        return HttpResponseForbidden('You do not have permission to delete this listing.')
+    if request.method == 'POST':
+        title = book.title
+        book.delete()
+        messages.success(request, f'"{title}" was deleted from the library.')
+        return redirect('book_list')
+    return render(request, 'book_confirm_delete.html', {'book': book})
+
 
 
 def book_inquiry(request, book_id):
