@@ -1,14 +1,14 @@
 from io import BytesIO
-import tempfile
-import shutil
+import uuid
 
 from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.contrib.staticfiles import finders
+from django.test import TestCase
 from django.urls import reverse
 
-from .forms import BookForm, InquiryForm, ProfileUpdateForm
+from .forms import BookForm, InquiryForm, InquiryResponseForm, ProfileUpdateForm
 from .models import Book, Inquiry, UserProfile
 
 
@@ -17,6 +17,12 @@ class ListingAndInquiryTests(TestCase):
     def setUp(self):
         self.owner = get_user_model().objects.create_user(
             username='book-owner',
+            email='owner@example.com',
+            password='test-password',
+        )
+        self.requester = get_user_model().objects.create_user(
+            username='book-requester',
+            email='requester@example.com',
             password='test-password',
         )
 
@@ -93,6 +99,7 @@ class ListingAndInquiryTests(TestCase):
 
     def test_inquiry_form_saves_valid_inquiry_for_book(self):
         book = self.create_book()
+        self.client.force_login(self.requester)
         response = self.client.get(reverse('book_inquiry', args=[book.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'inquiry_form.html')
@@ -101,18 +108,34 @@ class ListingAndInquiryTests(TestCase):
         response = self.client.post(
             reverse('book_inquiry', args=[book.pk]),
             {
-                'name': 'Casey Reader',
-                'email': 'casey@example.com',
                 'requested_action': Inquiry.RequestedAction.BORROW,
                 'message': 'May I borrow this book?',
+                'recipient': self.requester.pk,
+                'status': Inquiry.Status.REJECTED,
             },
             follow=True,
         )
         self.assertEqual(response.status_code, 200)
         inquiry = Inquiry.objects.get()
         self.assertEqual(inquiry.book, book)
-        self.assertEqual(inquiry.email, 'casey@example.com')
-        self.assertContains(response, 'Your inquiry has been sent')
+        self.assertEqual(inquiry.requester, self.requester)
+        self.assertEqual(inquiry.recipient, self.owner)
+        self.assertEqual(inquiry.email, self.requester.email)
+        self.assertEqual(inquiry.status, Inquiry.Status.PENDING)
+        self.assertEqual(inquiry.message, 'May I borrow this book?')
+        self.assertContains(response, 'Pending')
+
+    def test_unauthenticated_user_cannot_submit_inquiry(self):
+        book = self.create_book()
+
+        response = self.client.post(
+            reverse('book_inquiry', args=[book.pk]),
+            {'message': 'May I borrow this book?'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('login'), response.url)
+        self.assertEqual(Inquiry.objects.count(), 0)
 
     def test_book_owner_cannot_inquire_about_own_listing(self):
         book = self.create_book()
@@ -133,27 +156,6 @@ class ListingAndInquiryTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(Inquiry.objects.count(), 0)
 
-    def test_another_account_can_inquire_about_listing(self):
-        book = self.create_book()
-        other_user = get_user_model().objects.create_user(
-            username='another-reader',
-            password='test-password',
-        )
-        self.client.force_login(other_user)
-
-        response = self.client.post(
-            reverse('book_inquiry', args=[book.pk]),
-            {
-                'name': 'Another Reader',
-                'email': 'reader@example.com',
-                'requested_action': Inquiry.RequestedAction.BORROW,
-                'message': 'May I borrow this book?',
-            },
-        )
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(Inquiry.objects.get().book, book)
-
     def test_book_list_hides_inquiry_link_for_owner(self):
         book = self.create_book()
         self.client.force_login(self.owner)
@@ -164,19 +166,17 @@ class ListingAndInquiryTests(TestCase):
 
     def test_invalid_inquiry_email_and_required_fields_do_not_save(self):
         book = self.create_book()
+        self.client.force_login(self.requester)
         response = self.client.post(
             reverse('book_inquiry', args=[book.pk]),
             {
-                'name': '',
-                'email': 'not-an-email',
-                'requested_action': Inquiry.RequestedAction.EXCHANGE,
+                'requested_action': '',
                 'message': '',
             },
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('name', response.context['form'].errors)
-        self.assertIn('email', response.context['form'].errors)
+        self.assertIn('requested_action', response.context['form'].errors)
         self.assertIn('message', response.context['form'].errors)
         self.assertEqual(Inquiry.objects.count(), 0)
 
@@ -184,11 +184,136 @@ class ListingAndInquiryTests(TestCase):
         self.assertFalse(BookForm(self.book_data(isbn='invalid')).is_valid())
         self.assertFalse(BookForm(self.book_data(edition='0')).is_valid())
         self.assertFalse(InquiryForm({
-            'name': 'Reader',
-            'email': 'invalid',
             'requested_action': Inquiry.RequestedAction.BORROW,
-            'message': 'Hello',
+            'message': '   ',
         }).is_valid())
+        self.assertNotIn('recipient', InquiryForm().fields)
+        self.assertNotIn('status', InquiryForm().fields)
+        self.assertFalse(InquiryResponseForm({'response': 'x' * 501}).is_valid())
+
+    def create_inquiry(self, book=None, requester=None, recipient=None):
+        book = book or self.create_book()
+        requester = requester or self.requester
+        recipient = recipient or book.owner
+        return Inquiry.objects.create(
+            book=book,
+            requester=requester,
+            recipient=recipient,
+            name=requester.get_full_name() or requester.username,
+            email=requester.email,
+            message='Please let me borrow this book.',
+        )
+
+    def test_owner_can_view_only_inquiries_for_their_books(self):
+        inquiry = self.create_inquiry()
+        other_owner = get_user_model().objects.create_user(username='other-owner')
+        other_book = Book.objects.create(
+            title='Private Book',
+            author='A. Author',
+            isbn='9780306406157',
+            edition=1,
+            owner=other_owner,
+        )
+        self.create_inquiry(
+            book=other_book,
+            requester=self.requester,
+            recipient=other_owner,
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse('received_inquiries'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, inquiry.message)
+        self.assertNotContains(response, 'Private Book')
+
+    def test_owner_can_accept_inquiry_and_requester_sees_response(self):
+        inquiry = self.create_inquiry()
+        self.client.force_login(self.owner)
+
+        inbox_response = self.client.get(reverse('received_inquiries'))
+        response = self.client.post(
+            reverse(
+                'respond_to_inquiry',
+                args=[inquiry.pk, Inquiry.Status.ACCEPTED],
+            ),
+            {'response': 'Collect it this weekend.'},
+        )
+
+        self.assertContains(inbox_response, inquiry.book.title)
+        self.assertEqual(response.status_code, 302)
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, Inquiry.Status.ACCEPTED)
+        self.assertEqual(inquiry.response, 'Collect it this weekend.')
+
+        self.client.force_login(self.requester)
+        response = self.client.get(reverse('my_inquiries'))
+        self.assertContains(response, 'Accepted')
+        self.assertContains(response, 'Collect it this weekend.')
+
+    def test_owner_can_reject_inquiry_and_requester_sees_response(self):
+        inquiry = self.create_inquiry()
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            reverse(
+                'respond_to_inquiry',
+                args=[inquiry.pk, Inquiry.Status.REJECTED],
+            ),
+            {'response': 'The book is unavailable.'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, Inquiry.Status.REJECTED)
+        self.client.force_login(self.requester)
+        response = self.client.get(reverse('my_inquiries'))
+        self.assertContains(response, 'Rejected')
+        self.assertContains(response, 'The book is unavailable.')
+
+    def test_another_user_cannot_respond_or_view_received_inquiries(self):
+        inquiry = self.create_inquiry()
+        other_user = get_user_model().objects.create_user(username='other-user')
+
+        for unauthorized_user in (self.requester, other_user):
+            self.client.force_login(unauthorized_user)
+            for status in (Inquiry.Status.ACCEPTED, Inquiry.Status.REJECTED):
+                with self.subTest(user=unauthorized_user.username, status=status):
+                    response = self.client.post(
+                        reverse('respond_to_inquiry', args=[inquiry.pk, status]),
+                        {'response': 'Unauthorized response.'},
+                    )
+                    self.assertEqual(response.status_code, 404)
+
+        response = self.client.get(reverse('received_inquiries'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, inquiry.message)
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, Inquiry.Status.PENDING)
+        self.assertEqual(inquiry.response, '')
+
+    def test_requester_cannot_view_another_users_inquiries(self):
+        inquiry = self.create_inquiry()
+        other_user = get_user_model().objects.create_user(username='other-reader')
+        self.client.force_login(other_user)
+
+        response = self.client.get(reverse('my_inquiries'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, inquiry.message)
+
+    def test_invalid_status_cannot_be_applied(self):
+        inquiry = self.create_inquiry()
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            reverse('respond_to_inquiry', args=[inquiry.pk, 'pending']),
+            {'response': 'Invalid status.'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, Inquiry.Status.PENDING)
 
 
 class UserAuthenticationTests(TestCase):
@@ -416,10 +541,6 @@ class BookCRUDAndPermissionsTests(TestCase):
 
 class UserProfileTests(TestCase):
     def setUp(self):
-        self.temp_media = tempfile.mkdtemp()
-        self.settings_override = override_settings(MEDIA_ROOT=self.temp_media)
-        self.settings_override.enable()
-
         self.user = get_user_model().objects.create_user(
             username='eva',
             email='eva@example.com',
@@ -429,8 +550,9 @@ class UserProfileTests(TestCase):
         )
 
     def tearDown(self):
-        self.settings_override.disable()
-        shutil.rmtree(self.temp_media, ignore_errors=True)
+        avatar = self.user.profile.avatar
+        if avatar:
+            avatar.delete(save=False)
 
     def create_image(self, name='avatar.png'):
         file_obj = BytesIO()
@@ -450,9 +572,9 @@ class UserProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'profile.html')
         self.assertContains(response, 'eva')
-        # Shows initial letter 'E' in placeholder
-        self.assertContains(response, 'avatar-placeholder')
-        self.assertContains(response, 'E')
+        self.assertContains(response, 'Default profile image')
+        self.assertContains(response, 'src="/static/images/default-avatar.svg"')
+        self.assertIsNotNone(finders.find('images/default-avatar.svg'))
 
     def test_profile_update_bio_and_information(self):
         self.client.login(username='eva', password='ComplexPassword123!')
@@ -475,7 +597,7 @@ class UserProfileTests(TestCase):
 
     def test_avatar_upload_valid_image(self):
         self.client.login(username='eva', password='ComplexPassword123!')
-        avatar_file = self.create_image('my_avatar.png')
+        avatar_file = self.create_image(f'my_avatar_{uuid.uuid4().hex}.png')
         response = self.client.post(
             reverse('profile'),
             {
@@ -491,7 +613,7 @@ class UserProfileTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(bool(self.user.profile.avatar))
         self.assertIn('my_avatar', self.user.profile.avatar.name)
-        # Should now render profile-avatar-img
+        self.assertTrue(self.user.profile.avatar.storage.exists(self.user.profile.avatar.name))
         self.assertContains(response, 'profile-avatar-img')
         avatar_url = self.user.profile.avatar.url
         self.assertTrue(avatar_url.startswith('/media/'))

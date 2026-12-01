@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+
+{% block title %}My Inquiries | Community Library{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <p class="eyebrow">Your requests</p>
+    <h1>My inquiries</h1>
+    {% if inquiries %}
+        <div class="book-grid">
+            {% for inquiry in inquiries %}
+                <article class="listing-card">
+                    <h2>{{ inquiry.book.title }}</h2>
+                    <p><strong>Message:</strong> {{ inquiry.message }}</p>
+                    <p><strong>Date submitted:</strong> {{ inquiry.created_at|date:"F j, Y, g:i a" }}</p>
+                    <p><strong>Status:</strong> {{ inquiry.get_status_display }}</p>
+                    {% if inquiry.status != 'pending' %}
+                        <p><strong>Update:</strong> The owner has responded.</p>
+                    {% endif %}
+                    {% if inquiry.response %}
+                        <p><strong>Owner's response:</strong> {{ inquiry.response }}</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state"><p>You have not sent any inquiries yet.</p></div>
+    {% endif %}
+</section>
+{% endblock %}

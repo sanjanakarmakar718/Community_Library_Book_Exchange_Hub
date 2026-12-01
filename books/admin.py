@@ -20,9 +20,9 @@ class BookAdmin(admin.ModelAdmin):
 
 @admin.register(Inquiry)
 class InquiryAdmin(admin.ModelAdmin):
-    list_display = ('name', 'book', 'email', 'requested_action', 'created_at')
-    list_filter = ('requested_action', 'created_at')
-    search_fields = ('name', 'email', 'book__title')
+    list_display = ('name', 'book', 'requester', 'recipient', 'status', 'created_at')
+    list_filter = ('status', 'requested_action', 'created_at')
+    search_fields = ('name', 'email', 'book__title', 'requester__username', 'recipient__username')
 
 
 @admin.register(UserProfile)

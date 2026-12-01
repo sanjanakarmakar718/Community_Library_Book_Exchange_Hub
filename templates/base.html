@@ -16,6 +16,8 @@
             <a href="{% url 'book_create' %}">Add a book</a>
             {% if user.is_authenticated %}
                 <a href="{% url 'profile' %}">Profile (<strong>{{ user.username }}</strong>)</a>
+                <a href="{% url 'received_inquiries' %}">Received inquiries</a>
+                <a href="{% url 'my_inquiries' %}">My inquiries</a>
                 <a class="nav-logout" href="{% url 'logout' %}">Log out</a>
             {% else %}
                 <a href="{% url 'login' %}">Log in</a>

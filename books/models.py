@@ -96,10 +96,27 @@ class Inquiry(models.Model):
         BORROW = 'borrow', 'Borrow'
         EXCHANGE = 'exchange', 'Exchange'
 
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        ACCEPTED = 'accepted', 'Accepted'
+        REJECTED = 'rejected', 'Rejected'
+
     book = models.ForeignKey(
         Book,
         on_delete=models.CASCADE,
         related_name='inquiries',
+    )
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='sent_inquiries',
+        null=True,
+        blank=True,
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='received_inquiries',
     )
     name = models.CharField(max_length=150, validators=[validate_non_whitespace])
     email = models.EmailField()
@@ -109,6 +126,12 @@ class Inquiry(models.Model):
         choices=RequestedAction.choices,
         default=RequestedAction.BORROW,
     )
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    response = models.TextField(blank=True, max_length=500)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

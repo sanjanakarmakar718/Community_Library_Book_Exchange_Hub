@@ -6,13 +6,18 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 
-
-from .forms import BookForm, InquiryForm, ProfileUpdateForm, SignUpForm, UserUpdateForm
-from .models import Book, UserProfile
-
-
+from .forms import (
+    BookForm,
+    InquiryForm,
+    InquiryResponseForm,
+    ProfileUpdateForm,
+    SignUpForm,
+    UserUpdateForm,
+)
+from .models import Book, Inquiry, UserProfile
 
 
 def home(request):
@@ -99,19 +104,67 @@ def book_delete(request, book_id):
 
 
 
+@login_required
 def book_inquiry(request, book_id):
     book = get_object_or_404(Book, pk=book_id)
-    if request.user.is_authenticated and book.owner_id == request.user.id:
+    if book.owner_id == request.user.id:
         return HttpResponseForbidden('You cannot inquire about your own listing.')
 
     form = InquiryForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         inquiry = form.save(commit=False)
         inquiry.book = book
+        inquiry.requester = request.user
+        inquiry.recipient = book.owner
+        inquiry.name = request.user.get_full_name() or request.user.username
+        inquiry.email = request.user.email
         inquiry.save()
         messages.success(request, 'Your inquiry has been sent.')
-        return redirect('book_inquiry', book_id=book.pk)
+        return redirect('my_inquiries')
     return render(request, 'inquiry_form.html', {'book': book, 'form': form})
+
+
+@login_required
+def received_inquiries(request):
+    inquiries = Inquiry.objects.filter(recipient=request.user).select_related(
+        'book',
+        'requester',
+    )
+    return render(request, 'received_inquiries.html', {'inquiries': inquiries})
+
+
+@login_required
+def my_inquiries(request):
+    inquiries = Inquiry.objects.filter(requester=request.user).select_related(
+        'book',
+        'recipient',
+    )
+    return render(request, 'my_inquiries.html', {'inquiries': inquiries})
+
+
+@login_required
+@require_POST
+def respond_to_inquiry(request, inquiry_id, status):
+    if status not in (Inquiry.Status.ACCEPTED, Inquiry.Status.REJECTED):
+        return HttpResponseForbidden('Invalid inquiry response status.')
+
+    inquiry = get_object_or_404(
+        Inquiry.objects.filter(recipient=request.user),
+        pk=inquiry_id,
+    )
+    if inquiry.status != Inquiry.Status.PENDING:
+        messages.error(request, 'This inquiry has already been answered.')
+        return redirect('received_inquiries')
+
+    form = InquiryResponseForm(request.POST)
+    if form.is_valid():
+        inquiry.status = status
+        inquiry.response = form.cleaned_data['response']
+        inquiry.save(update_fields=['status', 'response'])
+        messages.success(request, 'Your response has been sent to the requester.')
+    else:
+        messages.error(request, 'Your response must be 500 characters or fewer.')
+    return redirect('received_inquiries')
 
 
 def user_signup(request):

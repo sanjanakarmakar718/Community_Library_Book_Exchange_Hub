@@ -6,7 +6,7 @@
 <section class="form-section">
     <p class="eyebrow">Community inquiry</p>
     <h1>Ask about “{{ book.title }}”</h1>
-    <p class="form-intro">Send a question to the owner, {{ book.owner.username }}.</p>
+    <p class="form-intro">Send a question to the owner, {{ book.owner.username }}. Your account name and email will be shared with the owner.</p>
     <form method="post" class="data-form">
         {% csrf_token %}
         {% if form.non_field_errors %}

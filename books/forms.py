@@ -50,15 +50,23 @@ class BookForm(forms.ModelForm):
 class InquiryForm(forms.ModelForm):
     class Meta:
         model = Inquiry
-        fields = ('name', 'email', 'requested_action', 'message')
+        fields = ('requested_action', 'message')
         labels = {
-            'name': 'Your name',
             'requested_action': 'I would like to',
             'message': 'Inquiry message',
         }
         widgets = {
             'message': forms.Textarea(attrs={'rows': 5}),
         }
+
+
+class InquiryResponseForm(forms.Form):
+    response = forms.CharField(
+        required=False,
+        max_length=500,
+        label='Optional response to the requester',
+        widget=forms.Textarea(attrs={'rows': 2}),
+    )
 
 
 class UserUpdateForm(forms.ModelForm):

@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block title %}Received Inquiries | Community Library{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <p class="eyebrow">Book owner</p>
+    <h1>Received inquiries</h1>
+    {% if inquiries %}
+        <div class="book-grid">
+            {% for inquiry in inquiries %}
+                <article class="listing-card">
+                    <h2>{{ inquiry.book.title }}</h2>
+                    <p><strong>From:</strong> {{ inquiry.name }}</p>
+                    <p><strong>Message:</strong> {{ inquiry.message }}</p>
+                    <p><strong>Date:</strong> {{ inquiry.created_at|date:"F j, Y, g:i a" }}</p>
+                    <p><strong>Status:</strong> {{ inquiry.get_status_display }}</p>
+                    {% if inquiry.status == 'pending' %}
+                        <form method="post" action="{% url 'respond_to_inquiry' inquiry.pk 'accepted' %}" class="data-form">
+                            {% csrf_token %}
+                            <label for="response-accept-{{ inquiry.pk }}">Optional response</label>
+                            <textarea id="response-accept-{{ inquiry.pk }}" name="response" maxlength="500" rows="2"></textarea>
+                            <button class="button" type="submit">Accept</button>
+                        </form>
+                        <form method="post" action="{% url 'respond_to_inquiry' inquiry.pk 'rejected' %}" class="data-form">
+                            {% csrf_token %}
+                            <label for="response-reject-{{ inquiry.pk }}">Optional response</label>
+                            <textarea id="response-reject-{{ inquiry.pk }}" name="response" maxlength="500" rows="2"></textarea>
+                            <button class="button" type="submit">Reject</button>
+                        </form>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state"><p>You have not received any inquiries yet.</p></div>
+    {% endif %}
+</section>
+{% endblock %}
