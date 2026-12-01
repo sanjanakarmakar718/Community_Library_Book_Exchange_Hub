@@ -63,7 +63,7 @@ def book_list(request):
 
 @login_required
 def book_create(request):
-    form = BookForm(request.POST or None)
+    form = BookForm(request.POST or None, request.FILES or None)
     if request.method == 'POST' and form.is_valid():
         book = form.save(commit=False)
         book.owner = request.user
@@ -78,7 +78,7 @@ def book_update(request, book_id):
     book = get_object_or_404(Book, pk=book_id)
     if book.owner != request.user:
         return HttpResponseForbidden('You do not have permission to edit this listing.')
-    form = BookForm(request.POST or None, instance=book)
+    form = BookForm(request.POST or None, request.FILES or None, instance=book)
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, f'"{book.title}" was updated successfully.')

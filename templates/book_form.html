@@ -7,7 +7,7 @@
     <p class="eyebrow">{% if is_update %}Update listing{% else %}Grow the community shelf{% endif %}</p>
     <h1>{% if is_update %}Edit book{% else %}Add a book{% endif %}</h1>
     <p class="form-intro">{% if is_update %}Update details for “{{ book.title }}”.{% else %}Share the book's details so readers know what is available.{% endif %}</p>
-    <form method="post" class="data-form">
+    <form method="post" enctype="multipart/form-data" class="data-form">
         {% csrf_token %}
         {% if form.non_field_errors %}
             <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>

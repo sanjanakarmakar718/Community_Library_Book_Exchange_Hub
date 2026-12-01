@@ -50,6 +50,12 @@ class ListingAndInquiryTests(TestCase):
             owner=self.owner,
         )
 
+    def create_image(self, name):
+        image_buffer = BytesIO()
+        Image.new('RGB', (40, 60), (40, 90, 130)).save(image_buffer, format='PNG')
+        image_buffer.seek(0)
+        return SimpleUploadedFile(name, image_buffer.read(), content_type='image/png')
+
     def test_book_form_renders_with_base_template_and_saves_valid_listing(self):
         self.client.login(username='book-owner', password='test-password')
         response = self.client.get(reverse('book_create'))
@@ -66,6 +72,22 @@ class ListingAndInquiryTests(TestCase):
         self.assertEqual(Book.objects.count(), 1)
         self.assertEqual(Book.objects.get().owner, self.owner)
         self.assertContains(response, 'was added to the library')
+
+    def test_book_cover_upload_is_saved_and_displayed(self):
+        self.client.force_login(self.owner)
+        cover = self.create_image(f'cover_{uuid.uuid4().hex}.png')
+
+        response = self.client.post(
+            reverse('book_create'),
+            {**self.book_data(), 'cover': cover},
+            follow=True,
+        )
+
+        book = Book.objects.get()
+        self.addCleanup(book.cover.delete, save=False)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(book.cover.storage.exists(book.cover.name))
+        self.assertContains(response, f'src="{book.cover.url}"')
 
     def test_invalid_book_submissions_show_errors_without_saving(self):
         self.client.login(username='book-owner', password='test-password')

@@ -24,6 +24,9 @@
         <div class="book-grid">
             {% for book in books %}
                 <article class="listing-card">
+                    {% if book.cover %}
+                        <img src="{{ book.cover.url }}" alt="Cover of {{ book.title }}" class="book-cover">
+                    {% endif %}
                     <p class="eyebrow">{{ book.get_availability_status_display }}</p>
                     <h2>{{ book.title }}</h2>
                     <p class="listing-author">by {{ book.author }}</p>

@@ -223,6 +223,13 @@ h1 {
     padding: 24px;
 }
 
+.book-cover {
+    border-radius: 6px;
+    height: 180px;
+    object-fit: cover;
+    width: 130px;
+}
+
 .listing-card h2 {
     font-size: 1.55rem;
     margin: 10px 0 4px;

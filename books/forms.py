@@ -27,6 +27,7 @@ class BookForm(forms.ModelForm):
             'isbn',
             'edition',
             'copies',
+            'cover',
             'availability_status',
             'exchange_type',
             'description',
@@ -34,6 +35,7 @@ class BookForm(forms.ModelForm):
         labels = {
             'isbn': 'ISBN',
             'copies': 'Number of copies',
+            'cover': 'Book cover image',
             'availability_status': 'Availability',
             'exchange_type': 'Listing type',
             'description': 'Description',

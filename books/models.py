@@ -36,14 +36,22 @@ def validate_isbn(value):
     raise ValidationError('Enter a valid ISBN-10 or ISBN-13.')
 
 
-def validate_avatar_file(image):
+def validate_image_file(image, label):
     max_size_mb = 2
     if image.size > max_size_mb * 1024 * 1024:
-        raise ValidationError(f'Avatar file size must not exceed {max_size_mb} MB.')
+        raise ValidationError(f'{label} file size must not exceed {max_size_mb} MB.')
 
     valid_extensions = ('.jpg', '.jpeg', '.png', '.webp')
     if not image.name.lower().endswith(valid_extensions):
         raise ValidationError('Only JPG, JPEG, PNG, and WEBP image files are allowed.')
+
+
+def validate_avatar_file(image):
+    validate_image_file(image, 'Avatar')
+
+
+def validate_book_cover_file(image):
+    validate_image_file(image, 'Book cover')
 
 
 
@@ -67,6 +75,12 @@ class Book(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(100)],
     )
     description = models.TextField(blank=True)
+    cover = models.ImageField(
+        upload_to='book_covers/',
+        blank=True,
+        null=True,
+        validators=[validate_book_cover_file],
+    )
     availability_status = models.CharField(
         max_length=10,
         choices=AvailabilityStatus.choices,
