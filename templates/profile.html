@@ -9,8 +9,8 @@
     
     <div class="profile-header">
         <div>
-            {% if profile.avatar %}
-                <img src="{{ profile.avatar.url }}" alt="{{ user.username }}'s avatar" class="profile-avatar-img">
+            {% if profile.avatar_url %}
+                <img src="{{ profile.avatar_url }}" alt="{{ user.username }}'s avatar" class="profile-avatar-img">
             {% else %}
                 <img src="{% static 'images/default-avatar.svg' %}" alt="Default profile image" class="profile-avatar-img">
             {% endif %}

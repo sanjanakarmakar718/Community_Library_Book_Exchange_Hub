@@ -2,6 +2,8 @@ import re
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.storage import FileSystemStorage
+from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.signals import post_save
@@ -37,6 +39,11 @@ def validate_isbn(value):
 
 
 def validate_image_file(image, label):
+    if not image:
+        return
+    if getattr(image, '_committed', True) and not isinstance(image, UploadedFile):
+        return
+
     max_size_mb = 2
     if image.size > max_size_mb * 1024 * 1024:
         raise ValidationError(f'{label} file size must not exceed {max_size_mb} MB.')
@@ -52,6 +59,17 @@ def validate_avatar_file(image):
 
 def validate_book_cover_file(image):
     validate_image_file(image, 'Book cover')
+
+
+def _resolve_image_url(image_field):
+    if not image_field:
+        return None
+    if (
+        isinstance(image_field.storage, FileSystemStorage)
+        and not image_field.storage.exists(image_field.name)
+    ):
+        return None
+    return image_field.url
 
 
 
@@ -103,6 +121,10 @@ class Book(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def cover_url(self):
+        return _resolve_image_url(self.cover)
 
 
 class Inquiry(models.Model):
@@ -171,6 +193,10 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f'{self.user.username} Profile'
+
+    @property
+    def avatar_url(self):
+        return _resolve_image_url(self.avatar)
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)

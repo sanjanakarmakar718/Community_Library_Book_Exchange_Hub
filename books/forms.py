@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from django.core.files.uploadedfile import UploadedFile
 
 from .models import Book, Inquiry, UserProfile, validate_avatar_file
 
@@ -109,22 +110,24 @@ class ProfileUpdateForm(forms.ModelForm):
 
     def clean_avatar(self):
         avatar = self.cleaned_data.get('avatar')
-        if avatar and hasattr(avatar, 'size'):
-            max_size_mb = 2
-            if avatar.size > max_size_mb * 1024 * 1024:
-                raise forms.ValidationError(f'Avatar file size must not exceed {max_size_mb} MB.')
+        if not avatar or not isinstance(avatar, UploadedFile):
+            return avatar
 
-            valid_extensions = ('.jpg', '.jpeg', '.png', '.webp')
-            if not avatar.name.lower().endswith(valid_extensions):
-                raise forms.ValidationError('Only JPG, JPEG, PNG, and WEBP image files are allowed.')
+        max_size_mb = 2
+        if avatar.size > max_size_mb * 1024 * 1024:
+            raise forms.ValidationError(f'Avatar file size must not exceed {max_size_mb} MB.')
 
-            try:
-                from PIL import Image
-                img = Image.open(avatar)
-                img.verify()
-                avatar.seek(0)
-            except Exception:
-                raise forms.ValidationError('Upload a valid image. The file was corrupted or unreadable.')
+        valid_extensions = ('.jpg', '.jpeg', '.png', '.webp')
+        if not avatar.name.lower().endswith(valid_extensions):
+            raise forms.ValidationError('Only JPG, JPEG, PNG, and WEBP image files are allowed.')
+
+        try:
+            from PIL import Image
+            img = Image.open(avatar)
+            img.verify()
+            avatar.seek(0)
+        except Exception:
+            raise forms.ValidationError('Upload a valid image. The file was corrupted or unreadable.')
 
         return avatar
 

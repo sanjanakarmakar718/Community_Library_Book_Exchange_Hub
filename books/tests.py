@@ -1,11 +1,14 @@
 from io import BytesIO
+import os
+from unittest.mock import patch
 import uuid
 
 from PIL import Image
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.staticfiles import finders
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .forms import BookForm, InquiryForm, InquiryResponseForm, ProfileUpdateForm
@@ -690,6 +693,84 @@ class UserProfileTests(TestCase):
             'Avatar file size must not exceed 2 MB.',
             response.context['profile_form'].errors['avatar'][0],
         )
+
+    @override_settings(DEBUG=False)
+    def test_uploaded_avatar_url_returns_200_when_debug_is_false(self):
+        self.client.login(username='eva', password='ComplexPassword123!')
+        avatar_file = self.create_image(f'prod_avatar_{uuid.uuid4().hex}.png')
+        response = self.client.post(
+            reverse('profile'),
+            {
+                'first_name': 'Eva',
+                'last_name': 'Reader',
+                'email': 'eva@example.com',
+                'bio': 'Production media test.',
+                'avatar': avatar_file,
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        avatar_url = self.user.profile.avatar_url
+        self.assertIsNotNone(avatar_url)
+        self.assertContains(response, f'src="{avatar_url}"')
+
+        media_response = self.client.get(avatar_url)
+        try:
+            self.assertEqual(media_response.status_code, 200)
+            self.assertGreater(len(b''.join(media_response.streaming_content)), 0)
+        finally:
+            media_response.close()
+
+    def test_missing_local_avatar_falls_back_to_default_and_allows_bio_update(self):
+        self.client.login(username='eva', password='ComplexPassword123!')
+        avatar_file = self.create_image(f'temp_avatar_{uuid.uuid4().hex}.png')
+        self.user.profile.avatar.save(avatar_file.name, avatar_file, save=True)
+        # Simulate ephemeral file disappearing from disk
+        if os.path.exists(self.user.profile.avatar.path):
+            os.remove(self.user.profile.avatar.path)
+
+        response = self.client.get(reverse('profile'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'src="/static/images/default-avatar.svg"')
+
+        update_response = self.client.post(
+            reverse('profile'),
+            {
+                'first_name': 'Eva',
+                'last_name': 'Reader',
+                'email': 'eva@example.com',
+                'bio': 'Updated bio without re-uploading avatar.',
+            },
+            follow=True,
+        )
+        self.assertEqual(update_response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.profile.bio, 'Updated bio without re-uploading avatar.')
+
+    @override_settings(
+        CLOUDINARY_STORAGE={
+            'CLOUD_NAME': 'demo',
+            'API_KEY': '123',
+            'API_SECRET': '456',
+        }
+    )
+    def test_sqlite_is_configured_and_cloudinary_storage_works_when_enabled(self):
+        self.assertEqual(settings.DATABASES['default']['ENGINE'], 'django.db.backends.sqlite3')
+
+        from cloudinary_storage.storage import MediaCloudinaryStorage
+
+        storage = MediaCloudinaryStorage()
+        avatar_file = self.create_image(f'cloud_avatar_{uuid.uuid4().hex}.png')
+        with patch('cloudinary.uploader.upload', return_value={'public_id': 'media/avatars/cloud_test'}) as mock_upload:
+            saved_name = storage._save('avatars/cloud_test.png', avatar_file)
+        self.assertEqual(saved_name, 'media/avatars/cloud_test')
+        self.assertTrue(mock_upload.called)
+        self.assertEqual(
+            storage.url(saved_name),
+            'https://res.cloudinary.com/demo/image/upload/v1/media/avatars/cloud_test',
+        )
+
 
 
 class PaginationTests(TestCase):

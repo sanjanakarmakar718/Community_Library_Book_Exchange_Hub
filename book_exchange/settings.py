@@ -12,7 +12,6 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import os
-import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -36,6 +35,14 @@ if allowed_hosts_env:
     ALLOWED_HOSTS = [h.strip() for h in allowed_hosts_env.split(',') if h.strip()]
 else:
     ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+csrf_origins_env = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS')
+if csrf_origins_env:
+    CSRF_TRUSTED_ORIGINS = [o.strip() for o in csrf_origins_env.split(',') if o.strip()]
+else:
+    CSRF_TRUSTED_ORIGINS = ['https://*.onrender.com']
 
 
 # Application definition
@@ -86,37 +93,43 @@ WSGI_APPLICATION = 'book_exchange.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
-database_url = os.environ.get('DATABASE_URL')
-if database_url:
-    DATABASES = {
-        'default': dj_database_url.parse(database_url, conn_max_age=600)
+# SQLite is used for both local development and Render deployment.
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
     }
-    if not DEBUG and DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
-        raise ImproperlyConfigured('Production DATABASE_URL must point to PostgreSQL.')
-elif DEBUG:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
-else:
-    raise ImproperlyConfigured('Set DATABASE_URL to a persistent PostgreSQL database.')
-
-CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': os.environ.get('CLOUDINARY_CLOUD_NAME', ''),
-    'API_KEY': os.environ.get('CLOUDINARY_API_KEY', ''),
-    'API_SECRET': os.environ.get('CLOUDINARY_API_SECRET', ''),
 }
-cloudinary_values = tuple(CLOUDINARY_STORAGE.values())
-cloudinary_configured = all(cloudinary_values)
-if any(cloudinary_values) and not cloudinary_configured:
+
+# Media storage: use Cloudinary when credentials are configured,
+# otherwise fall back to local FileSystemStorage.
+_cloudinary_env = (
+    os.environ.get('CLOUDINARY_CLOUD_NAME', '').strip(),
+    os.environ.get('CLOUDINARY_API_KEY', '').strip(),
+    os.environ.get('CLOUDINARY_API_SECRET', '').strip(),
+)
+if any(_cloudinary_env) and not all(_cloudinary_env):
     raise ImproperlyConfigured(
         'Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET together.'
     )
-if not DEBUG and not cloudinary_configured:
-    raise ImproperlyConfigured('Set the Cloudinary environment variables in production.')
+
+if all(_cloudinary_env):
+    CLOUDINARY_STORAGE = {
+        'CLOUD_NAME': _cloudinary_env[0],
+        'API_KEY': _cloudinary_env[1],
+        'API_SECRET': _cloudinary_env[2],
+    }
+    cloudinary_configured = True
+elif os.environ.get('CLOUDINARY_URL', '').strip():
+    CLOUDINARY_STORAGE = {}
+    cloudinary_configured = True
+else:
+    CLOUDINARY_STORAGE = {
+        'CLOUD_NAME': '',
+        'API_KEY': '',
+        'API_SECRET': '',
+    }
+    cloudinary_configured = False
 
 STORAGES = {
     'default': {
